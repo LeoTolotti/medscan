@@ -1,0 +1,21 @@
+# Local development: Postgres for the API (and a separate database for tests)
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: medscan
+      POSTGRES_PASSWORD: medscan
+      POSTGRES_DB: medscan
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U medscan']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
