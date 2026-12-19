@@ -14,6 +14,28 @@ describe('loadConfig', () => {
     });
   });
 
+  it('reads the AI configuration and ignores empty variables', () => {
+    const config = loadConfig({
+      DATABASE_URL: 'postgresql://x',
+      JWT_SECRET: 'a'.repeat(32),
+      AI_PROVIDER: 'ollama',
+      AI_MODEL: '',
+      AI_FALLBACK: 'mock',
+    });
+    expect(config).toMatchObject({ AI_PROVIDER: 'ollama', AI_FALLBACK: ['mock'] });
+    expect(config.AI_MODEL).toBeUndefined();
+  });
+
+  it('rejects an unknown fallback provider', () => {
+    expect(() =>
+      loadConfig({
+        DATABASE_URL: 'postgresql://x',
+        JWT_SECRET: 'a'.repeat(32),
+        AI_FALLBACK: 'gpt',
+      }),
+    ).toThrow(/Unknown AI provider/);
+  });
+
   it('refuses a short JWT secret', () => {
     expect(() => loadConfig({ DATABASE_URL: 'postgresql://x', JWT_SECRET: 'short' })).toThrow(
       /JWT_SECRET/,

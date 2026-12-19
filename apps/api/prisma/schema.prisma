@@ -17,6 +17,7 @@ model User {
   updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   identities   Identity[]
   sessions     Session[]
+  scans        Scan[]
 
   @@map("users")
 }
@@ -48,4 +49,23 @@ model Session {
 
   @@index([userId])
   @@map("sessions")
+}
+
+/// One row per AI reading. The image itself is never stored.
+model Scan {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  provider        String
+  model           String
+  promptVersion   String   @map("prompt_version")
+  documentType    String   @map("document_type")
+  medicationCount Int      @map("medication_count")
+  latencyMs       Int      @map("latency_ms")
+  /// How many providers failed before this one answered
+  fallbackCount   Int      @default(0) @map("fallback_count")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("scans")
 }
