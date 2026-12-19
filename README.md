@@ -7,7 +7,7 @@ Take a photo of a prescription, a medicine box or a pharmacy label and get medic
 
 MedScan is an offline-first mobile app (iOS, Android and web) backed by a thin API in the EU that handles authentication, sync and a swappable AI vision layer (Claude, OpenAI, Gemini or a local Ollama model, chosen by configuration).
 
-> **Status:** in development (MVP target: end of February 2027). Week 1 is done: monorepo, CI and the API with authentication.
+> **Status:** in development (MVP target: end of February 2027). Done so far: monorepo, CI, API with authentication, the swappable AI layer and `POST /scan`.
 
 > **Not medical advice.** MedScan does not suggest doses, check interactions or replace a doctor or pharmacist. Nothing becomes a reminder without the user's confirmation.
 
@@ -16,12 +16,12 @@ MedScan is an offline-first mobile app (iOS, Android and web) backed by a thin A
 ```
 medscan/
 ├─ apps/
-│  ├─ api/           # Fastify 5 + Prisma + PostgreSQL         ✅ auth, health
+│  ├─ api/           # Fastify 5 + Prisma + PostgreSQL         ✅ auth, health, scan
 │  └─ mobile/        # Expo + Expo Router + NativeWind          ⏳ week 3
 ├─ packages/
 │  ├─ shared/        # Zod schemas shared by app and API        ✅ auth, extraction contract
-│  └─ ai/            # Vision provider interface + adapters     ⏳ week 2
-└─ eval/             # Test images and expected answers         ⏳ week 2
+│  └─ ai/            # Vision provider interface + adapters     ✅ Anthropic, Ollama, mock
+└─ eval/             # Test images and expected answers         ✅ runner · ⏳ images
 ```
 
 ```mermaid
@@ -83,6 +83,30 @@ pnpm dev                                 # API on http://localhost:3333, docs on
 
 Every error uses the same body: `{ statusCode, error, message, details? }`.
 
+`/scan` accepts optional `?documentType=` and `?language=` hints, checks the real image type from its bytes (not the file name), is limited per user per hour, and answers `502` only when every configured provider failed.
+
+## AI providers
+
+Switching AI is configuration only:
+
+| Variable                            | Example             | Meaning                                                  |
+| ----------------------------------- | ------------------- | -------------------------------------------------------- |
+| `AI_PROVIDER`                       | `anthropic`         | Main provider: `anthropic`, `ollama` or `mock`           |
+| `AI_MODEL`                          | `claude-sonnet-5-5` | Model of the main provider (each provider has a default) |
+| `AI_FALLBACK`                       | `ollama,mock`       | Tried in order when the main provider fails or times out |
+| `AI_TIMEOUT_MS`                     | `30000`             | Timeout per provider                                     |
+| `ANTHROPIC_API_KEY` / `OLLAMA_HOST` |                     | Credentials and endpoints, server side only              |
+
+Every adapter sends the same versioned prompt (`packages/ai/prompts/extraction.v1.md`) and must return the shared schema; answers outside it count as a failure and trigger the fallback. Each scan records provider, model, prompt version and latency (never the image). OpenAI and Gemini adapters come in week 3.
+
+## Evaluation
+
+```bash
+pnpm eval --providers anthropic,ollama
+```
+
+Runs every image in `eval/cases` against each provider and reports accuracy per field (name, strength, dose, times per day, duration), document type and latency. See [eval/README.md](eval/README.md). Results will be published here once the test set is complete.
+
 ## Technical decisions
 
 - **Swappable AI layer behind one interface.** The scan endpoint only knows a `VisionExtractor`; provider and model come from environment variables (`AI_PROVIDER`, `AI_MODEL`, `AI_FALLBACK`), so switching AI never needs a code change, and the same evaluation set can compare providers on accuracy, latency and cost.
@@ -101,7 +125,8 @@ Every error uses the same body: `{ statusCode, error, message, details? }`.
 ## Roadmap
 
 - [x] Week 1: monorepo, CI, shared schemas, API with authentication
-- [ ] Week 2: AI layer (interface, provider registry, Claude and Ollama adapters), `POST /scan`, evaluation set
+- [x] Week 2: AI layer (interface, provider registry with fallback, Anthropic and Ollama adapters), `POST /scan`, evaluation runner
+- [ ] Evaluation set: ~20 test images without personal data
 - [ ] Week 3: Expo app with login, camera and review screen; Gemini and OpenAI adapters; provider comparison
 - [ ] Week 4: local database, medications and schedules, notifications with taken / skip / snooze
 - [ ] Week 5: sync, stock and end-of-treatment alerts, Apple and Google sign-in
