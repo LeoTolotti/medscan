@@ -112,6 +112,9 @@ importers:
       '@types/node':
         specifier: ^25.0.3
         version: 25.9.13
+      tsx:
+        specifier: ^4.21.0
+        version: 4.23.16
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@25.9.13)(vite@8.4.4(@types/node@25.9.13)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
