@@ -92,3 +92,23 @@ export function lowConfidenceFields(
     keys.filter((k) => med[k].confidence < threshold).map((k) => `medications.${i}.${k}`),
   );
 }
+
+export const scanQuerySchema = z.object({
+  /** What the user says the photo is; the model may still disagree. */
+  documentType: documentTypeSchema.optional(),
+  /** Language for free-text instructions; defaults to the user's locale. */
+  language: localeSchema.optional(),
+});
+export type ScanQuery = z.infer<typeof scanQuerySchema>;
+
+export const scanResponseSchema = z.object({
+  scanId: z.uuid(),
+  result: extractionResultSchema,
+  /** Fields the review screen must highlight and ask the user to confirm. */
+  lowConfidence: z.array(z.string()),
+  provider: z.string(),
+  model: z.string(),
+  promptVersion: z.string(),
+  latencyMs: z.number().int().nonnegative(),
+});
+export type ScanResponse = z.infer<typeof scanResponseSchema>;
